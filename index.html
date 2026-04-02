@@ -1,0 +1,2024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IBM Recognition Archive</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    body {
+      font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    .status-badge {
+      animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: .8; }
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 via-white to-purple-50 min-h-screen">
+
+<div x-data="archiveApp()" x-init="init()" class="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+
+  <!-- Status Bar -->
+  <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mb-6">
+    <div class="flex items-center justify-between flex-wrap gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-3 h-3 bg-green-500 rounded-full status-badge"></div>
+        <div>
+          <div class="text-sm font-semibold text-gray-900">Archive Status: Ready</div>
+          <div class="text-xs text-gray-500" x-text="'Generated: ' + archiveDate"></div>
+        </div>
+      </div>
+      <div class="flex gap-4 text-sm">
+        <div class="text-center">
+          <div class="font-bold text-2xl text-blue-600" x-text="stats.receivedAppreciations"></div>
+          <div class="text-xs text-gray-600">Received</div>
+        </div>
+        <div class="text-center">
+          <div class="font-bold text-2xl text-purple-600" x-text="stats.givenAppreciations"></div>
+          <div class="text-xs text-gray-600">Given</div>
+        </div>
+        <div class="text-center">
+          <div class="font-bold text-2xl text-green-600" x-text="stats.receivedAwards"></div>
+          <div class="text-xs text-gray-600">Awards Received</div>
+        </div>
+        <div class="text-center">
+          <div class="font-bold text-2xl text-orange-600" x-text="stats.givenAwards"></div>
+          <div class="text-xs text-gray-600">Awards Given</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
+    <h1 class="text-3xl font-bold text-gray-900 mb-2">IBM Recognition Archive</h1>
+    <p class="text-gray-600">View and search your recognition history</p>
+  </div>
+
+  <!-- Tabs -->
+  <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-2 mb-6">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+      <template x-for="(tab, i) in tabs" :key="tab.key">
+        <button
+          @click="selectTab(i)"
+          class="px-4 py-3 rounded-md text-sm font-medium transition-all duration-200"
+          :class="activeTab === i 
+            ? 'bg-gradient-to-r from-blue-500 to-purple-500 text-white shadow-md' 
+            : 'text-gray-600 hover:bg-gray-100'"
+        >
+          <span x-text="tab.icon"></span>
+          <span x-text="tab.label"></span>
+          <span class="ml-1 text-xs opacity-75" x-text="'(' + tab.count + ')'"></span>
+        </button>
+      </template>
+    </div>
+  </div>
+
+  <!-- Search and Filters -->
+  <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mb-6">
+    <!-- Search Bar with Filter Toggle -->
+    <div class="flex gap-2 mb-4">
+      <input
+        type="text"
+        x-model="searchQuery"
+        @input="filterItems()"
+        placeholder="Search by name, comments, or program..."
+        class="flex-1 px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+      >
+      <button
+        @click="showFilters = !showFilters"
+        class="px-4 py-2 border border-gray-300 rounded-md hover:bg-gray-50 transition-colors flex items-center gap-2"
+        :class="(selectedPeople.length > 0 || selectedYears.length > 0) ? 'bg-blue-50 border-blue-300 text-blue-700' : 'bg-white text-gray-700'"
+      >
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path>
+        </svg>
+        <span>Filters</span>
+        <span x-show="selectedPeople.length > 0 || selectedYears.length > 0" class="inline-flex items-center justify-center w-5 h-5 text-xs font-bold text-white bg-blue-600 rounded-full">
+          <span x-text="selectedPeople.length + selectedYears.length"></span>
+        </span>
+      </button>
+    </div>
+    
+    <!-- Collapsible Filters -->
+    <div x-show="showFilters" x-collapse class="border-t border-gray-200 pt-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+        <!-- Person Filter -->
+        <div>
+          <label class="block text-xs font-medium text-gray-700 mb-2">Filter by Person</label>
+          <input
+            type="text"
+            x-model="personSearchQuery"
+            placeholder="Search people..."
+            class="w-full px-3 py-2 mb-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          >
+          <div class="border border-gray-300 rounded-md bg-white max-h-48 overflow-y-auto">
+            <template x-for="person in filteredPeople" :key="person">
+              <label class="flex items-center px-3 py-2 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-b-0">
+                <input
+                  type="checkbox"
+                  :value="person"
+                  x-model="selectedPeople"
+                  @change="filterItems()"
+                  class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                >
+                <span class="ml-2 text-sm text-gray-700" x-text="person"></span>
+              </label>
+            </template>
+            <div x-show="filteredPeople.length === 0" class="px-3 py-4 text-sm text-gray-500 text-center">
+              No people found
+            </div>
+          </div>
+          <div x-show="selectedPeople.length > 0" class="mt-1 text-xs text-gray-600">
+            <span x-text="selectedPeople.length + ' selected'"></span>
+          </div>
+        </div>
+        
+        <!-- Year Filter -->
+        <div>
+          <label class="block text-xs font-medium text-gray-700 mb-2">Filter by Year</label>
+          <input
+            type="text"
+            x-model="yearSearchQuery"
+            placeholder="Search years..."
+            class="w-full px-3 py-2 mb-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          >
+          <div class="border border-gray-300 rounded-md bg-white max-h-48 overflow-y-auto">
+            <template x-for="year in filteredYears" :key="year">
+              <label class="flex items-center px-3 py-2 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-b-0">
+                <input
+                  type="checkbox"
+                  :value="year"
+                  x-model="selectedYears"
+                  @change="filterItems()"
+                  class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                >
+                <span class="ml-2 text-sm text-gray-700" x-text="year"></span>
+              </label>
+            </template>
+            <div x-show="filteredYears.length === 0" class="px-3 py-4 text-sm text-gray-500 text-center">
+              No years found
+            </div>
+          </div>
+          <div x-show="selectedYears.length > 0" class="mt-1 text-xs text-gray-600">
+            <span x-text="selectedYears.length + ' selected'"></span>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Clear Filters Button -->
+      <div class="flex justify-end">
+        <button
+          @click="clearFilters()"
+          x-show="searchQuery || selectedPeople.length > 0 || selectedYears.length > 0"
+          class="text-sm text-blue-600 hover:text-blue-800 font-medium"
+        >
+          Clear All Filters
+        </button>
+      </div>
+    </div>
+    
+    <!-- Filter Status -->
+    <div class="mt-2 text-sm text-gray-600" x-show="filteredItems.length !== currentItems.length">
+      <span x-text="'Showing ' + filteredItems.length + ' of ' + currentItems.length + ' items'"></span>
+    </div>
+  </div>
+
+  <!-- Cards -->
+  <div class="space-y-4">
+    <template x-if="filteredItems.length === 0">
+      <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-12 text-center">
+        <div class="text-gray-400 text-lg">No items found</div>
+      </div>
+    </template>
+
+    <template x-for="(item, i) in filteredItems" :key="i">
+      <div class="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow duration-200">
+        <div class="p-6">
+          <!-- Header -->
+          <div class="flex justify-between items-start mb-4">
+            <div class="flex-1">
+              <h3 class="text-lg font-semibold text-gray-900 mb-1" x-text="item.program"></h3>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span 
+                  x-show="item.status"
+                  class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800"
+                  x-text="item.status"
+                ></span>
+                <span 
+                  x-show="item.award"
+                  class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800"
+                  x-text="item.award"
+                ></span>
+              </div>
+            </div>
+            <div class="text-sm text-gray-500 text-right">
+              <div x-text="item.date"></div>
+            </div>
+          </div>
+
+          <!-- From/To -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+            <div x-show="item.from">
+              <div class="text-xs font-medium text-gray-500 mb-1">From</div>
+              <div class="text-sm text-gray-900" x-text="item.from"></div>
+            </div>
+            <div x-show="item.to">
+              <div class="text-xs font-medium text-gray-500 mb-1">To</div>
+              <div class="text-sm text-gray-900" x-text="item.to"></div>
+            </div>
+          </div>
+
+          <!-- Comments -->
+          <div x-show="item.comments" class="mb-4">
+            <div class="text-xs font-medium text-gray-500 mb-1">Comments</div>
+            <div class="text-sm text-gray-700 bg-gray-50 rounded-md p-3 border border-gray-200" x-text="item.comments"></div>
+          </div>
+
+          <!-- Business Unit -->
+          <div x-show="item.businessUnit" class="mb-4">
+            <div class="text-xs font-medium text-gray-500 mb-1">Business Unit</div>
+            <div class="text-sm text-gray-900" x-text="item.businessUnit"></div>
+          </div>
+
+          <!-- Criteria (for awards) -->
+          <div x-show="item.criterias && item.criterias.length > 0" class="mb-4">
+            <div class="text-xs font-medium text-gray-500 mb-2">Criteria</div>
+            <ul class="list-disc list-inside text-sm text-gray-700 space-y-1">
+              <template x-for="criteria in item.criterias" :key="criteria">
+                <li x-text="criteria"></li>
+              </template>
+            </ul>
+          </div>
+
+          <!-- Receivers (for awards given) -->
+          <div x-show="item.receivers && item.receivers.length > 0" class="mb-4">
+            <div class="text-xs font-medium text-gray-500 mb-2">Recipients</div>
+            <div class="flex flex-wrap gap-2">
+              <template x-for="receiver in item.receivers" :key="receiver.email">
+                <div class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                  <span x-text="receiver.firstName + ' ' + receiver.lastName"></span>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
+  </div>
+
+</div>
+
+<script>
+function archiveApp() {
+  return {
+    archiveDate: 'April 02, 2026 at 02:56 PM',
+    data: {
+  "appreciations_received": [
+    {
+      "program": "IBMer Appreciation",
+      "date": "March 08, 2026",
+      "from": "Neeta Stanley",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "On the occasion of the International Women\u2019s Day, I want to take a moment to thank you and appreciate all that you do for those around you, whether at home or at work. You make a difference and have a positive impact! Be yourself and keep up the amazing work!! Hats off to you!!\nHappy Woman's day!!\ud83c\udf89\ud83d\ude4c\ud83d\udc90\ud83d\udc90",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Defensive Publication Award",
+      "date": "February 20, 2026",
+      "from": "THE RECOGNITION TEAM THANK YOU",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Patent Award Deposit Process",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 600 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2025",
+      "date": "December 29, 2025",
+      "from": "Gannayak Pabra",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Hey Vaishnavi thanks for your support in schematics. Good luck for your upcoming opportunities and happy new year.",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2025",
+      "date": "December 25, 2025",
+      "from": "D.Gokilavani .",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Thanks for adding me to the watsonx hackathon project\u2014it was a great learning experience!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 100 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2025",
+      "date": "December 21, 2025",
+      "from": "Prasannakumar Chidanand Patil",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Hi @Vaishnavi,\nIt's been great working with you this entire year. Thank you for all your hard work. Have a Happy and wonderful New Year 2026.",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2025",
+      "date": "December 19, 2025",
+      "from": "Sanjana Soni",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Hi Vaishnavi,\n\nThank you for being an exceptional teammate. Your energy brings joy and positivity to the team. Your dedication is evident in your multiple contributions, such as the API GA delivery. I appreciate your support and wish you a happy new year.",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2025",
+      "date": "December 19, 2025",
+      "from": "Tanya Shanker",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Hey Vaishnavi\n\nI appreciate the effort you put in this year, especially on the Quorum Queue migration and driving the API review. Your contributions made a meaningful difference in moving these initiatives forward and added value to the team. I\u2019m excited to see you take on new challenges, showcase your ownership, and continue growing your skills in the year ahead.",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2025",
+      "date": "December 12, 2025",
+      "from": "Sarika Sinha",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Thank you Vaishnavi for all the initiative and collaboration for the AI Assisted Log Summarization POC. Truly appreciate your initiative to take on the assigned task, ask the right questions and deliver on time. Our work will help us in proceeding with the right tool development for Log Analysis in Cloud. Looking forward to collaborate with you in 2026!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 40 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2025",
+      "date": "November 23, 2025",
+      "from": "Srikar Uppada",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Thanks Vaishnavi for your help in getting my ESPP and RSU accounts setup. Thanks for explaining all the tax things that needed to be done. ",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 100 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Manager Appreciation with BluePoints - 2025",
+      "date": "March 22, 2025",
+      "from": "Sarika Sinha",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Thank you so much for working on the AI Project \"Updating Doc based on AHA and github data\". You have shown your technical expertise and determination to get the project towards Phase1 completion. Keep doing the good work and motivate others. All the Best!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 100 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2024",
+      "date": "December 18, 2024",
+      "from": "Gannayak Pabra",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Hi Vaishnavi!\nIts been great working with you. You're always there to guide and help. Thanks!!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2024",
+      "date": "December 18, 2024",
+      "from": "Melavoy Nithin Reddy",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Hi Vaishnavi, It was a great experience working with you and thanks for helping me out on various issues throughout the year, Looking forward to working with you in the upcoming year's.",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2024",
+      "date": "December 13, 2024",
+      "from": "Vishwakumar Patil",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Hi Vaishnavi,\n\nI just wanted to take a moment to appreciate your work this year and a quick turnaround on the destory preview feature and for raising the PR. Your ability to dive in and deliver results in such a short time is impressive. ",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2024",
+      "date": "December 13, 2024",
+      "from": "Nimmy Povathody",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Thank you for all your contributions to AI Guild Product feature assistant. Looking forward to collaborating more.",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2024",
+      "date": "December 13, 2024",
+      "from": "Anilkumar Mallakkanavar",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Hi Vaishnavi, I would like to take this moment to thank you for your all the contribution to schematics, Specially the agent releases and support on openshift.\nI\u2019m excited for what we\u2019ll accomplish in the year ahead! Keep up the great work.",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 75 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2024",
+      "date": "December 13, 2024",
+      "from": "Tanya Shanker",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Hi Vaishnavi\n\nThank you for all your contributions this year. Thank you for helping out with Dreadnought onboarding and cloudant migration. You've shown great enthusiasm in working on different kinds of projects. Glad I got a chance to work with you. Hoping we'll get more chances to work together in the coming years. ",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 75 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "December 10, 2024",
+      "from": "Sowmya Kannan",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Thank you for your advocacy of IBM technologies with student developers. Your support contributes to building a pipeline of talent and future decision makers who are prepared to thrive in an AI-first world.\n\nAs a part of the Exploring Tier on-campus blitz in India, your engaging and insightful presentation on Generative AI was truly inspiring for our students. Your willingness to share your expertise and experience with the next generation of developers is commendable. \n\nThe team is grateful for your enthusiastic support!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "October 22, 2024",
+      "from": "Al Sanchez-Cifuentes",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Vaishnavi, Thank you for the OUTSTANDING response and support on the critical items raised including reviewing the PRs and helping make the TF release in record time. Your tremendous efforts diffused a potential client crisis between SAP and our Executives that were onsite. Thank You for the rapid, professional and thorough response and resolution. ",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "BluePoints Award",
+      "date": "October 22, 2024",
+      "from": "Amit Sharma",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Thank you for being a role model as a BRG participant and an IBMer. Your initiative in learning sign language is a visible demonstration of your commitment to making a difference!!!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 250 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Manager Appreciation with BluePoints - 2024",
+      "date": "October 17, 2024",
+      "from": "Neeta Stanley",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Thank you, Vaishnavi, for your outstanding support in collaborating with the App Configuration team. Despite your commitments with Schematics, you stepped up when we approached you for Terraform Plugin support for Config Aggregator. You took the initiative to mentor Ramya, helped her get up to speed with the Terraform implementation, and worked closely with her to address all review comments. Your efforts were instrumental in helping us go live in production on time, unblocking the Sysdig team.\n\nThank you for being proactive, resourceful, and a great collaborator. Excellent work!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 200 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Manager Appreciation with BluePoints - 2024",
+      "date": "October 10, 2024",
+      "from": "Washim Raza",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Vaishnavi! Your consistent dedication across multiple months has been incredible. From tackling API review issues in July, to leading the way with agent releases and new features in August, and addressing provider issues in September, your hard work has made a real difference. Keep up the amazing work\u2014your efforts are truly valued and appreciated! ",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 200 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2024",
+      "date": "July 31, 2024",
+      "from": "Handadi Kavya",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Happy 5 years Service Anniversary Jana! \ud83c\udf89\n\nIt was always great working with you and I'm really grateful to know you as a person.\nI\u2019m so proud of you and can\u2019t wait to see what you\u2019ll accomplish next. Here\u2019s to many more successes and milestones in your future!\n\nRegards Kavya.",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 100 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Manager Appreciation with BluePoints - 2024",
+      "date": "July 05, 2024",
+      "from": "Washim Raza",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Hi Vaishnavi, We would like to express our heartfelt appreciation for your invaluable assistance in successfully ramping up the Dreadnought-based deployment of schematics in Toronto, Canada, by making the helm conversions and other necessary contributions . Your dedication and expertise have been instrumental in achieving this milestone. Thank you for your outstanding contribution!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 100 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Years of Service Recognition Program",
+      "date": "July 01, 2024",
+      "from": "THE RECOGNITION TEAM THANK YOU",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Service Anniversary",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 250 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Defensive Publication Award",
+      "date": "April 24, 2024",
+      "from": "THE RECOGNITION TEAM THANK YOU",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Patent Award Deposit Process",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 600 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2023",
+      "date": "December 19, 2023",
+      "from": "Anusha Krishnan",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Before this year ends, I want to Thank everyone for bringing our team to where we are today, amidst all the challenges and surprises. Looking forward to join hands and work together in the new year.",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2023",
+      "date": "December 19, 2023",
+      "from": "Gannayak Pabra",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Thank you for being an excellent guide and assisting me in various matters. I look forward to collaborating and learning more together in the coming year.",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2023",
+      "date": "December 19, 2023",
+      "from": "Melavoy Nithin Reddy",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Hi Vaishnavi, Thanks for helping me on various issues I faced while working on agents. Looking forward to work with you again in 2024.",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 100 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2023",
+      "date": "December 18, 2023",
+      "from": "Anilkumar Mallakkanavar",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "I would like to thank you for all your support for schematics agent development and testing. ",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 100 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "December 04, 2023",
+      "from": "Srikar Uppada",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Thanks for helping with Schematics issue. ",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2023",
+      "date": "December 04, 2023",
+      "from": "Handadi Kavya",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Thanks for helping with schematics issue",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2023",
+      "date": "December 04, 2023",
+      "from": "Janardhana Anipireddy",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Thanks for your work in Agents during first half of the year.",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 40 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2023",
+      "date": "September 06, 2023",
+      "from": "Anuj Upadhyay",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "You've been \ud83e\udd47 awesome! \u2714\ufe0f",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2023",
+      "date": "June 30, 2023",
+      "from": "Srikar Uppada",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Thanks for helping with the Patent knowledge Vaishnavi!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 100 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2023",
+      "date": "February 13, 2023",
+      "from": "Raushan Sinha",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Hi Vaishnavi,\nThank you !!!! ......for wonderful ideas and brainstorming discussions. It's always interesting working with you in our Patent team. In very short span of time, we have submitted 3 Patents, definitely it was not easy without you. Also, you have helped enormously in finding prior arts and address the key problems. \n\nIt's really amazing working with you. Definitely we are going to file more Patents in the future.\ud83e\udd73",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 200 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "December 17, 2022",
+      "from": "Abhijeet Singh",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Lets participate in the Global Recognition Championship and let India Win as #YeCupHumaraHai",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "December 16, 2022",
+      "from": "Raushan Sinha",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Thank you for the Great ideas and to be a wonderful Patent team!!\ud83d\udca1\ud83d\ude00 \nChange this appreciation platform in a Patent idea like NFT",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Manager Appreciation with BluePoints - 2022",
+      "date": "December 16, 2022",
+      "from": "Jyothi Rao",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Thank you Vaishnavi, for all your hard work this year towards Log Analyser, BP CLI and agents API work. Keep up your commitment and wish to see you picking more ownership in the next year. All the best !",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 250 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "December 11, 2022",
+      "from": "Priyal Pathak",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "We all appreciate your work & support!!!!\n\nThank you!!!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "December 11, 2022",
+      "from": "Nutan Bashte",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Thanks for showing high energy level and the sincerity during our Invention Program. Having you on the team makes a huge difference! ",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "December 11, 2022",
+      "from": "Priyal Pathak",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "We all appreciate your work & support!!!!\n\nThank you!!!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2022",
+      "date": "November 23, 2022",
+      "from": "Geetha Sathyamurthy",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Appreciate your contribution to the command line implementation for the log analyzer tool, and your support to complete the end-to-end tool execution.",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2022",
+      "date": "August 11, 2022",
+      "from": "Arpit Jain",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "It has been a really wonderful experience having work and non-work-related discussions with you. Even not being in the same team, you have always been open to extending your expertise and help. Thank you!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Years of Service Recognition Program",
+      "date": "August 11, 2022",
+      "from": "THE RECOGNITION TEAM THANK YOU",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Service Anniversary",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2022",
+      "date": "July 13, 2022",
+      "from": "Praveen Gostu",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Congratulation on Agent Beta and Thanks for all your Hard work and contribution to Schematics Agents.",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "BluePoints Award",
+      "date": "May 19, 2022",
+      "from": "Natalie Brooks",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Congratulations on earning an IBM Cloud certification from IBM Center for Cloud Training.  As part of the So You Think You Know Cloud challenge you are being awarded 1000 BluePoints! Happy Spending! If you want to see more contests like this, please complete the course survey found within the course.",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 1,000 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "BluePoints Award",
+      "date": "May 18, 2022",
+      "from": "Natalie Brooks",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Congratulations on earning an IBM Cloud certification from IBM Center for Cloud Training.  As part of the So You Think You Know Cloud challenge you are being awarded 1000 BluePoints! Happy Spending!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 1,000 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Manager Appreciation with BluePoints - 2022",
+      "date": "April 05, 2022",
+      "from": "Jyothi Rao",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "Vaishnavi, thank you for all the good work for the Log Analyser Phase1, would like to see it make it into Schematics with more closer feedback for the users \n\nGood Job !",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 100 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2021",
+      "date": "December 17, 2021",
+      "from": "Handadi Kavya",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "<p>Thank you for being there everytime I needed help with VPC..<br>You are amazing as always!<br>Happy Christmas and Happy New Year!!<br><br>Thanks again :)<br></p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2021",
+      "date": "October 06, 2021",
+      "from": "Pranjul Shukla",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "<p>Thanks for the constant support&nbsp;</p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2021",
+      "date": "September 15, 2021",
+      "from": "Anuj Upadhyay",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "<p>Thanks for the support.</p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 100 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2021",
+      "date": "August 17, 2021",
+      "from": "Deepu Singh",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "<p>You guys are really very helpful and collaborative, keep rocking and and build schematics a great success with your skills.</p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "July 02, 2021",
+      "from": "Sunitha Gudisagar",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "<p>Hi Vaishnavi,</p>\n<p>Thank you for being my friendly colleague and yes, supporting me and our team always with your valuable inputs :)..</p>\n<p>Looking forward to work with great collaboration and to know you better as a friend :)</p>\n<p>Kind Regards,</p>\n<p>Sunitha&nbsp;</p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2021",
+      "date": "July 02, 2021",
+      "from": "Sunitha Gudisagar",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "<p>Hi Vaishnavi,</p>\n<p><br>Thank you for being my friendly colleague and yes, supporting me and my team always with your valuable inputs :)..</p>\n<p>Looking forward to work with great collaboration and to know you better as a friend :)</p>\n<p></p>\n<p>Kind Regards,</p>\n<p>Sunitha&nbsp;</p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 40 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2021",
+      "date": "June 17, 2021",
+      "from": "Soumyajit Das",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "<p>Thanks for all the help and being there throughout the years during terraform and vpc issues, You smart efforts made it work smoothly <br>Thank you&nbsp;</p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with Cash \u2013 2021",
+      "date": "June 11, 2021",
+      "from": "Jyothi Rao",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "<p>Vaishnavi, keep up all the great work you have been delivering in the TF Provider squad and being a key member of the squad. You have been on the top of several critical requirements for the customers and other Cloud service teams and made sure we deliver on the timelines and quality desired.&nbsp;</p>\n<p>Hoping you pick up more responsibilities and ownership overall in the squad. All the best.</p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "US$100",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "January 03, 2021",
+      "from": "Anilkumar Mallakkanavar",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "<p><span style=\"color: rgb(51,51,51);background-color: rgb(255,255,255);font-size: 14.086400032043457px;font-family: IBMPlexSansRegular, Helvetica, Arial, sans-serif;\">It was an amazing year 2020 in learning. Thank a lot  for all your help :-)</span></p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "BluePoints Award",
+      "date": "December 30, 2020",
+      "from": "Sukesh Prabhakar",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "<p>Dear Vaishnavi,</p>\n<p>Thank you for all the assistance in organizing the fun events!! It was a grand success because of your stretch efforts!!</p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 100 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "BluePoints Award",
+      "date": "December 30, 2020",
+      "from": "Sukesh Prabhakar",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "<p>Team,</p>\n<p>Thank you all for the tremendous efforts and contributions throughout the year!! Looking forward to a great year ahead!!</p>\n<p>Happy New Year 2021!!</p>\n<p></p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 162 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "December 29, 2020",
+      "from": "Handadi Kavya",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "<p>Thank you for all the support!</p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2020",
+      "date": "December 27, 2020",
+      "from": "Sukesh Prabhakar",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "<p>Dear Vaishnavi,</p>\n<p>Thank you for all the efforts throughout the year!! Your committed focus on the Terraform support for VPC has had an enormous impact on Terraform plans this year. Your close collaboration with the VPC development and client teams yielded positive outcomes. Keep up the good work!!</p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 300 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Together We Shine",
+      "date": "November 19, 2020",
+      "from": "THE RECOGNITION TEAM THANK YOU",
+      "to": "Vaishnavi Gunishetty",
+      "comments": " ",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 100 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "October 01, 2020",
+      "from": "Soumyajit Das",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "<p>I appreciate Vaishnavi for her hardwork towards the team, and helping squad members on their issues. Thank you for being a great colleague and providing support for terraform and schematics.</p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "September 16, 2020",
+      "from": "Umar Ali Nagoor Saheb Shaik",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "<p>Hi,</p>\n<p>I just completed one year in IBM and happy to be part of the same. At this moment I would like to thank you for all your support and cooperation.&nbsp;</p>\n<p></p>\n<p>THANK YOU :)</p>\n<p>with regards</p>\n<p>Umar Ali</p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2020",
+      "date": "August 18, 2020",
+      "from": "Girish Dhanakshirur",
+      "to": "Vaishnavi Gunishetty",
+      "comments": "<p>Enabling TerraForm (TF) support is one of the critical requirements for Hamilton and BNPP. This allows easy deployment of our cloud resources on IBM Cloud for our customers. The VPC Network and the Terraform development team came together to deliver the TF support for key VPC resources like PrivateDNS, TransitGateway, DirectLink and Virtual Network Functions. In addition they worked together with WW VPC teams to ensure smooth migration to the newly developed VPC SDKs. This nomination is for sharing the expertise and demonstrating the \u201cWhole is larger than sum of parts\u201dand showing that collaboration stories like these can enhance the customer satisfaction.&nbsp;</p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 250 BluePoints",
+      "criterias": [],
+      "receivers": []
+    }
+  ],
+  "appreciations_given": [
+    {
+      "program": "Appreciation with BluePoints - 2025",
+      "date": "December 18, 2025",
+      "from": null,
+      "to": "Benny Nandha Dharshan G",
+      "comments": "Hey, Benny!\n\nGreat working with you this entire year with all AI and hackathon related projects. Keep up the great the work that youve been doing and Good luck for another wonderful upcoming year!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2025",
+      "date": "December 18, 2025",
+      "from": null,
+      "to": "Sanjana Soni",
+      "comments": "Hey, Sanjana!\n\nYou have been a good friend and a wonderful colleague. Thanks for being there for me.\nWish you a very happy and wonderful new year!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2025",
+      "date": "December 18, 2025",
+      "from": null,
+      "to": "Melavoy Nithin Reddy",
+      "comments": "Hey, Nithin!\n\nYou are doing a wonderful job in our team and keep up all the the good work.\nWish you achieve more success in the next year. Happy new year!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2025",
+      "date": "December 18, 2025",
+      "from": null,
+      "to": "Gannayak Pabra",
+      "comments": "Hey, Gannayak!\n\nKeep up all the good work you have been doing this year and wish you a more successful next year!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2025",
+      "date": "December 18, 2025",
+      "from": null,
+      "to": "Manu K M",
+      "comments": "Hi, Manu!\n\nThank you for being there for all the patenting discussions and sharing your ideas and thoughts. Really enjoyed those this year. Hoping for a more fruitful submissions next year!\ud83e\udd42",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2025",
+      "date": "December 18, 2025",
+      "from": null,
+      "to": "Tanya Shanker",
+      "comments": "Hi, Tanya\n\nYou have been doing a wonderful job this entire year. Lot goes unnoticed most of the times. But you are the most hard working team member we have. Relax and enjoy the vacation for few days before you have to start all over again next year.\n\n\ud83e\udd42 for the upcoming vacation!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2025",
+      "date": "December 18, 2025",
+      "from": null,
+      "to": "Prasannakumar Chidanand Patil",
+      "comments": "Hi, Prasanna!\n\nIt was nice working with you this entire year. You are a good team player.\n\nHave a happy and wonderful new year\ud83e\udd73",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2025",
+      "date": "December 18, 2025",
+      "from": null,
+      "to": "Anil Kumar Nagaraj",
+      "comments": "Hi Anil,\nI\u2019d like to take a moment to thank you for the constant support you provide. You are always ready to help with any PD that comes in, and your willingness to step up makes a big difference. It\u2019s a truly thankless job at times, but please know that your efforts are deeply appreciated.",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2025",
+      "date": "December 18, 2025",
+      "from": null,
+      "to": "Praharsha Venu",
+      "comments": "Hi Praharsha!\n\nYou have been an amazing intern in our team. You are charming and hardworking. Wish you have a very bright and successful carreer ahead of you!\ud83e\udd42",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2025",
+      "date": "November 24, 2025",
+      "from": null,
+      "to": "Anilkumar Mallakkanavar",
+      "comments": "Thank you, Anil for all the help through out the year. Appreciate it!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2025",
+      "date": "November 23, 2025",
+      "from": null,
+      "to": "Srikar Uppada",
+      "comments": "Thank you , Srikar for the help throughout the year on various topics. Appreciate it!\n\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 100 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2024",
+      "date": "December 18, 2024",
+      "from": null,
+      "to": "Tanya Shanker",
+      "comments": "Hi Tanya,\n\nYou are doing amazing work in terms of handling dn and collborating with other teams. Keep up the awesome work you do and looking forward for another year of working together. \ud83e\udd42\nWish you adv happy new year",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 75 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2024",
+      "date": "December 18, 2024",
+      "from": null,
+      "to": "Sanjana Soni",
+      "comments": "Hi Sanjana,\n\nThis year, i have got an opportunity to closely work with you and in the process, i have got a great company in you. You did an amazing work in teaching college students, Machine learning. Keep up the good work and looking forward for another year of collaboration with you \ud83e\udd42\nWish you an adv happy new year",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2024",
+      "date": "December 18, 2024",
+      "from": null,
+      "to": "Srikanth Murali",
+      "comments": "Hi Srikanth,\n\nThank you for helping me with all things API Review this year. You were always there to help and guide me. I really appreciate that. \n\nWish you an adv happy new year!\ud83e\udd73\ud83e\udd42",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2024",
+      "date": "December 18, 2024",
+      "from": null,
+      "to": "Vishwakumar Patil",
+      "comments": "Hi Vishwa,\n\nYou are doing an amazing job in handling UI singlehandedly for schematics. Looking forward for another year of collaboration and working with you!\ud83e\udd42\n\nWish you an adv happy new year!\ud83e\udd73",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2024",
+      "date": "December 18, 2024",
+      "from": null,
+      "to": "Anil Kumar Nagaraj",
+      "comments": "Hi Anil,\n\nYou are always available for any help the team needs and i really appreciate that. Looking forward to work and collaborate with you in the upcoming year!\ud83d\ude04\nWish you a happy new year!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2024",
+      "date": "December 18, 2024",
+      "from": null,
+      "to": "Melavoy Nithin Reddy",
+      "comments": "Hi Nithin,\n\nWithin a year, you have become a very important team member with all your contributions. Keep going and enjoy the work. Wish you all the best and adv Happy new year!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 75 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2024",
+      "date": "December 18, 2024",
+      "from": null,
+      "to": "Anilkumar Mallakkanavar",
+      "comments": "Hi Anil,\n\nI get motivated a lot when i see you do all the research work and silently handle schematics in all ways possible. I am excited to work, learn and collborate with you in the upcoming year!\nWishing you and your family Happy new year!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 75 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2024",
+      "date": "December 18, 2024",
+      "from": null,
+      "to": "Harini Kantareddy",
+      "comments": "Hi Harini,\n\nYou are the guiding force of our team and for all the time and efforts you put in each and everyone of us as well as schematics, it is inspiring.\n\nThank you for all the backing and Looking forward to working with you for yet another year.\ud83e\udd42\nHappy new year!\ud83e\udd73",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 75 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints - 2024",
+      "date": "February 20, 2024",
+      "from": null,
+      "to": "Gannayak Pabra",
+      "comments": "Thanks for contibuting to agent related work! And good luck for this year",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 100 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2023",
+      "date": "December 20, 2023",
+      "from": null,
+      "to": "Harini Kantareddy",
+      "comments": "Thanks Harini for all the support during this whole year. Wish you a wonderful year ahead! and Happy new year :)",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2023",
+      "date": "December 20, 2023",
+      "from": null,
+      "to": "Srikar Uppada",
+      "comments": "Thank you for all the support this year wrt schematics! :)",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 100 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2023",
+      "date": "December 20, 2023",
+      "from": null,
+      "to": "Janardhana Anipireddy",
+      "comments": "Thank you for all the help wrt Agents during this year! :)",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2023",
+      "date": "December 20, 2023",
+      "from": null,
+      "to": "Handadi Kavya",
+      "comments": "Thank you for being a support to me during this whole year! :)",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2023",
+      "date": "December 20, 2023",
+      "from": null,
+      "to": "Anilkumar Mallakkanavar",
+      "comments": "You are a great support and it was wonderful working with you during this whole year and look forward for another exciting year ahead. Happy new year Anil! :)",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 100 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2023",
+      "date": "December 20, 2023",
+      "from": null,
+      "to": "Melavoy Nithin Reddy",
+      "comments": "You did a great job as a new joinee this year. You are a very quick learner and a great team player. Look forward to working with you in the upcoming year. Happy new year Nithin! :)",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "December 20, 2023",
+      "from": null,
+      "to": "Gannayak Pabra",
+      "comments": "Being a new joinee, you gelled up with the team pretty well. Look forward to working with you in the upcoming year. Happy new year Gannayak! :)",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2023",
+      "date": "February 13, 2023",
+      "from": null,
+      "to": "Raushan Sinha",
+      "comments": "Hi Raushan,\nIt was great working with you in the speed mentoring team last year and this year. I know we are taking break on the patenting initiatives for a while after our next submission in two days, I would be looking forward to work with you in the future.\nI was unable to appreiate you last year with bluepoints. I would like to congratulate you with the bps now.",
+      "businessUnit": "Consulting",
+      "status": null,
+      "award": " 200 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2022",
+      "date": "December 21, 2022",
+      "from": null,
+      "to": "Anil Kumar Nagaraj",
+      "comments": "Hi Anil, It was great working with you during cloud hacakthon. That was a great Idea! \nHoping to collaborate on more great ideas with you in the following year.\nHappy Holidays and Happy New year",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2022",
+      "date": "December 21, 2022",
+      "from": null,
+      "to": "Anilkumar Mallakkanavar",
+      "comments": "Hi Anil,\nThank you for sharing knowledge on various repos and also helping me when i ping you for any doubts.\nWishing you a very Happy New year and happy holidays!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2022",
+      "date": "December 21, 2022",
+      "from": null,
+      "to": "Praveen Gostu",
+      "comments": "Hi Praveen, \nYou have been a great team lead. Thank you for creating a good work environment. I am enjoying working with you for Agents. Hoping to have more work collaboartion in the next year too!\n\nWish you a very happy New year! \n\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2022",
+      "date": "December 21, 2022",
+      "from": null,
+      "to": "Srikar Uppada",
+      "comments": "Hi Srikar,\nEvery year you help me whenever i look up to you for any issue. Thank you for sharing your knowledge and inputs. You have always been a great help!\nWish you a very Happy New year!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2022",
+      "date": "December 21, 2022",
+      "from": null,
+      "to": "Athreya Ks",
+      "comments": "Hi Athreya,\n\nYou were the one who initially helped me with CLI debugging during start of the year. Thank you for the help and it is great working with you for Agents.\n\nWish you a very Happy new year!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2022",
+      "date": "December 21, 2022",
+      "from": null,
+      "to": "Janardhana Anipireddy",
+      "comments": "Hi Jana,\n\nYou have been a great help throughout the year and wonderful to work with. Thank you!\n\nWish you a very happy new year!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "December 21, 2022",
+      "from": null,
+      "to": "Geetha Sathyamurthy",
+      "comments": "Hi Geetha,\n\nIt has been great working with you this year, be it for publication or Log analyser or Agents. \nHoping to collaborate on more blogs and publications in the upcoming year!\n\nWish you a very happy new year!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "December 21, 2022",
+      "from": null,
+      "to": "Handadi Kavya",
+      "comments": "Hi Kavya,\n\nThis year has been little different since i joined, because this is the first time we are not in the same team, but you have always been a great colleague and teammate to work with. Looking forward to working together in the upcoming year\ud83e\udd42\n\nWish you a very Happy new year!\ud83e\udd42\ud83c\udf89",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "December 21, 2022",
+      "from": null,
+      "to": "Vani Mittal",
+      "comments": "Hi Vani,\n\nAlthough I have worked with you for only short period of time, I can say that you have been a wonderful team lead. I have enjoyed my time working with you in the Architecture Squad. Looking forward for more such times.\n\nWish you a very Happy New year!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "December 21, 2022",
+      "from": null,
+      "to": "Albee Jhoney",
+      "comments": "Hi Albee,\nYou have been a great mentor throughout the year and especially during Patenting speed mentoring sessions. I personally admire your work ethics and wish to incorporate those in my professional life. Thank you for being a helpful and supportive guide.\n\nWish you a Merry Christmas and Happy New year!",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "December 21, 2022",
+      "from": null,
+      "to": "Raushan Sinha",
+      "comments": "Hi Raushan,\nIt has been wonderful working and collaborating with you on the patenting ideas. You are an absolute hard worker and I admire that about you. Lets push each other and build more ideas and convert them to patents in the upcoming year!\nAlso, Wish you a very happy new year!",
+      "businessUnit": "Consulting",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "December 21, 2022",
+      "from": null,
+      "to": "Nutan Bashte",
+      "comments": "Hi Nutan,\nIt has been wonderful working and collaborating with you on the patenting ideas. You have been the pillar of strength to our team. Lets build more ideas and convert them into patents the upcoming year!\nAlso, Wish you a very happy new year!",
+      "businessUnit": "Consulting",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2022",
+      "date": "August 11, 2022",
+      "from": null,
+      "to": "Arpit Jain",
+      "comments": "Hey Arpit! Thank you for quickly helping me out whenever i ping you for the issues.  ",
+      "businessUnit": null,
+      "status": null,
+      "award": " 100 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2021",
+      "date": "December 27, 2021",
+      "from": null,
+      "to": "Harini Kantareddy",
+      "comments": "<p>Hi Harini, <br>You are the backbone of our team and an amazing team lead. You have extended your support whenever needed and always helped, guided us. I absolutely adore you and aspire to have your qualities.<br>Thank you for understanding me and I will put extra efforts into the work ahead. With your help, I am confident to give my best and produce better results in the upcoming year.<br>Happy New year Harini!&nbsp;</p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 100 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2021",
+      "date": "December 27, 2021",
+      "from": null,
+      "to": "Srikar Uppada",
+      "comments": "<p>Hi Srikar,<br>You are always my first go to person for anything related to schematics and sometimes for ideas too. Thank you for all the support!<br>Cheers and Happy New year!</p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2021",
+      "date": "December 27, 2021",
+      "from": null,
+      "to": "Albee Jhoney",
+      "comments": "<p>Hi Albee,<br>To start off, you are an amazing leader who gets the best out of the team. You have always encouraged us to come up with better ideas and gave space for us to grow as a developer. Having filed 2 ideas on ThinkIP this year, I could safely say you are the one to ignite the zeal in me in the first place. Thank you for that.<br>The whole year has been full of ups and downs for me and I really appreciate your concern when my mother got injured.<br><br>Looking forward to have a great year ahead with lots of design meetings and new ideas! <br><br>And wish you a very Happy New year :)</p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2021",
+      "date": "October 07, 2021",
+      "from": null,
+      "to": "Pranjul Shukla",
+      "comments": "<p>Thanks to you too, for being a constant support.</p>\n",
+      "businessUnit": null,
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2021",
+      "date": "October 07, 2021",
+      "from": null,
+      "to": "Hariharan Krishna",
+      "comments": "<p>Hi Hari, Thanks for all your inputs and efforts which helped to file the first patent. Looking forward for more such collaborations.</p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2021",
+      "date": "August 17, 2021",
+      "from": null,
+      "to": "Handadi Kavya",
+      "comments": "<p>Thank you for all the support since the last 2 yrs. Happy to be working with you!</p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "Appreciation with BluePoints \u2013 2021",
+      "date": "August 17, 2021",
+      "from": null,
+      "to": "Soumyajit Das",
+      "comments": "<p>Thank you for all the support since the last 2 yrs. Happy to be working with you!</p>\n",
+      "businessUnit": null,
+      "status": null,
+      "award": " 50 BluePoints",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "December 29, 2020",
+      "from": null,
+      "to": "Anilkumar Mallakkanavar",
+      "comments": "<p>Cheers to the work we have done together and Thank you for all the help throught the year! and Wish you a happy New Year!!</p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "December 29, 2020",
+      "from": null,
+      "to": "Umar Ali Nagoor Saheb Shaik",
+      "comments": "<p>Cheers to the work we have done together and Thank you for all the help throught the year! and Wish you a happy New Year!!</p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "December 29, 2020",
+      "from": null,
+      "to": "Handadi Kavya",
+      "comments": "<p>Cheers to the work we have done together and Thank you for all the help throught the year! and Wish you a happy New Year!!</p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "December 29, 2020",
+      "from": null,
+      "to": "Soumyajit Das",
+      "comments": "<p>Cheers to the work we have done together and Thank you for all the help throught the year! and Wish you a happy New Year!!</p>\n",
+      "businessUnit": null,
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "December 29, 2020",
+      "from": null,
+      "to": "Harini Kantareddy",
+      "comments": "<p><span style=\"color: rgb(36,36,36);font-size: mediumpx;font-family: Arial, Helvetica, sans-serif;\">If it had not been for your</span> <a href=\"https://www.macmillandictionary.com/dictionary/british/help_1\" target=\"_self\"><span style=\"color: rgb(36,36,36);font-size: mediumpx;font-family: Arial, Helvetica, sans-serif;\">help</span></a><span style=\"color: rgb(36,36,36);font-size: mediumpx;font-family: Arial, Helvetica, sans-serif;\">, I would not have felt so</span><span style=\"color: rgb(51,51,51);background-color: rgb(255,255,255);font-size: 14.0864px;font-family: IBMPlexSansRegular, Helvetica, Arial, sans-serif;\"> comfortable and joyful while doing </span><span style=\"color: rgb(36,36,36);font-size: mediumpx;font-family: Arial, Helvetica, sans-serif;\">the work I do</span> everyday \ud83d\ude0c. Thank you for Everything!! & Wish you a Happy and Healthy year ahead!\ud83d\ude04</p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "December 29, 2020",
+      "from": null,
+      "to": "Albee Jhoney",
+      "comments": "<p>Your ideas have helped me think diversely and pushed me into acquiring new skills. Thank you Albee for making us think hard, everytime we attend the design meetings \ud83d\ude04. and I wish you a very happy, healthy year ahead!</p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "December 29, 2020",
+      "from": null,
+      "to": "Sukesh Prabhakar",
+      "comments": "<p>Dear Sukesh,<br>You have been very kind and considerate throughout the year.\ud83d\ude0a The tasks assigned to me this year,  be it in VPC, Terraform, Schematics,  were challengin<span style=\"color: rgb(51,51,51);background-color: rgb(255,255,255);font-size: 14.0864px;font-family: IBMPlexSansRegular, Helvetica, Arial, sans-serif;\">g and it pushed me hard into becoming a better developer. </span>Especially while working for Visualisation POC. Your feedback during 1-1's helped me become more innovative and expressive. Thank you for appreciating the work and recognizing my efforts!!\ud83d\ude0c Also, Wish you a very happy and healthy year ahead!!\ud83d\ude04</p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    },
+    {
+      "program": "IBMer Appreciation",
+      "date": "August 18, 2020",
+      "from": null,
+      "to": "Handadi Kavya",
+      "comments": "<p>together we can!</p>\n",
+      "businessUnit": "Infrastructure",
+      "status": null,
+      "award": "",
+      "criterias": [],
+      "receivers": []
+    }
+  ],
+  "awards_received": [],
+  "awards_given": [
+    {
+      "program": "Culture Catalyst Award - 2022",
+      "date": "August 25, 2022",
+      "from": "Vaishnavi Gunishetty",
+      "to": "Handadi Kavya, Sakshi Agarwal, Srikar Uppada, Suruthi G K, Janardhana Anipireddy, Anilkumar Mallakkanavar",
+      "comments": "The team has worked along and supported me through out and especially during Agents beta.",
+      "businessUnit": "Infrastructure",
+      "status": "Expired",
+      "award": "$500",
+      "criterias": [
+        "Highlights feedback and inclusion",
+        "Reinvents skills, expertise and knowledge sharing"
+      ],
+      "receivers": [
+        {
+          "firstName": "Handadi",
+          "lastName": "Kavya",
+          "amount": "500",
+          "email": "hkavya26@in.ibm.com",
+          "description": "Infrastructure",
+          "initials": "HK",
+          "cnum": "000L9V744",
+          "pax": "Handadi;Kavya;hkavya26@in.ibm.com;Infrastructure;000L9V744",
+          "showAppreciationBtn": false,
+          "eligible": true,
+          "active": true
+        },
+        {
+          "firstName": "Sakshi",
+          "lastName": "Agarwal",
+          "amount": "500",
+          "email": "sakshiag@in.ibm.com",
+          "description": "Infrastructure",
+          "initials": "SA",
+          "cnum": "06447E744",
+          "pax": "Sakshi;Agarwal;sakshiag@in.ibm.com;Infrastructure;06447E744",
+          "showAppreciationBtn": false,
+          "eligible": true,
+          "active": true
+        },
+        {
+          "firstName": "Srikar",
+          "lastName": "Uppada",
+          "amount": "500",
+          "email": "srikar.uppada@in.ibm.com",
+          "description": "Infrastructure",
+          "imgPath": "https://profile-ibmrr.s3.us-east.cloud-object-storage.appdomain.cloud/1718009776492.jpeg",
+          "initials": "SU",
+          "cnum": "000ENG744",
+          "pax": "Srikar;Uppada;srikar.uppada@in.ibm.com;Infrastructure;000ENG744",
+          "showAppreciationBtn": false,
+          "eligible": true,
+          "active": true
+        },
+        {
+          "firstName": "Suruthi",
+          "lastName": "G K",
+          "amount": "1000",
+          "email": "Suruthi.G.K@ibm.com",
+          "description": "Infrastructure",
+          "imgPath": "https://ibmrr.performnet.com/public/cm3dam/profile/picture/11_2021/Profile-1636711035519-_dtl_-WhatsApp_Image_2021-03-31_at_10.59.59_AM.jpeg",
+          "initials": "SG",
+          "cnum": "000ZPD744",
+          "pax": "Suruthi;G K;Suruthi.G.K@ibm.com;Infrastructure;000ZPD744",
+          "showAppreciationBtn": false,
+          "eligible": true,
+          "active": true
+        },
+        {
+          "firstName": "Janardhana",
+          "lastName": "Anipireddy",
+          "amount": "500",
+          "email": "janardhanreddy@in.ibm.com",
+          "description": "Infrastructure",
+          "imgPath": "https://profile-ibmrr.s3.us-east.cloud-object-storage.appdomain.cloud/1751867685327.jpeg",
+          "initials": "JA",
+          "cnum": "000HE5744",
+          "pax": "Janardhana;Anipireddy;janardhanreddy@in.ibm.com;Infrastructure;000HE5744",
+          "showAppreciationBtn": false,
+          "eligible": true,
+          "active": true
+        },
+        {
+          "firstName": "Anilkumar",
+          "lastName": "Mallakkanavar",
+          "amount": "1500",
+          "email": "amallak1@in.ibm.com",
+          "description": "Infrastructure",
+          "initials": "AM",
+          "cnum": "000J4V744",
+          "pax": "Anilkumar;Mallakkanavar;amallak1@in.ibm.com;Infrastructure;000J4V744",
+          "showAppreciationBtn": false,
+          "eligible": true,
+          "active": true
+        }
+      ]
+    }
+  ]
+},
+    tabs: [],
+    activeTab: 0,
+    currentItems: [],
+    filteredItems: [],
+    searchQuery: '',
+    selectedPeople: [],
+    selectedYears: [],
+    availablePeople: [],
+    availableYears: [],
+    personSearchQuery: '',
+    yearSearchQuery: '',
+    showFilters: false,
+    stats: {
+      receivedAppreciations: 0,
+      givenAppreciations: 0,
+      receivedAwards: 0,
+      givenAwards: 0
+    },
+
+    init() {
+      // Calculate stats
+      this.stats.receivedAppreciations = this.data.appreciations_received.length;
+      this.stats.givenAppreciations = this.data.appreciations_given.length;
+      this.stats.receivedAwards = this.data.awards_received.length;
+      this.stats.givenAwards = this.data.awards_given.length;
+
+      // Setup tabs
+      this.tabs = [
+        {
+          key: 'appr-received',
+          icon: '📥',
+          label: 'Received',
+          count: this.stats.receivedAppreciations,
+          data: this.data.appreciations_received
+        },
+        {
+          key: 'appr-given',
+          icon: '📤',
+          label: 'Given',
+          count: this.stats.givenAppreciations,
+          data: this.data.appreciations_given
+        },
+        {
+          key: 'awards-received',
+          icon: '🏆',
+          label: 'Awards Received',
+          count: this.stats.receivedAwards,
+          data: this.data.awards_received
+        },
+        {
+          key: 'awards-given',
+          icon: '🏅',
+          label: 'Awards Given',
+          count: this.stats.givenAwards,
+          data: this.data.awards_given
+        }
+      ];
+
+      // Load first tab
+      this.selectTab(0);
+    },
+
+    selectTab(index) {
+      this.activeTab = index;
+      this.currentItems = this.tabs[index].data;
+      this.searchQuery = '';
+      this.selectedPeople = [];
+      this.selectedYears = [];
+      this.personSearchQuery = '';
+      this.yearSearchQuery = '';
+      this.updateFilterOptions();
+      this.filterItems();
+    },
+
+    get filteredPeople() {
+      if (!this.personSearchQuery.trim()) {
+        return this.availablePeople;
+      }
+      const query = this.personSearchQuery.toLowerCase();
+      return this.availablePeople.filter(person =>
+        person.toLowerCase().includes(query)
+      );
+    },
+
+    get filteredYears() {
+      if (!this.yearSearchQuery.trim()) {
+        return this.availableYears;
+      }
+      const query = this.yearSearchQuery.toLowerCase();
+      return this.availableYears.filter(year =>
+        year.toLowerCase().includes(query)
+      );
+    },
+
+    updateFilterOptions() {
+      // Extract unique people (from 'from' and 'to' fields)
+      const peopleSet = new Set();
+      this.currentItems.forEach(item => {
+        if (item.from) peopleSet.add(item.from);
+        if (item.to) {
+          // Handle comma-separated recipients
+          item.to.split(',').forEach(person => {
+            const trimmed = person.trim();
+            if (trimmed) peopleSet.add(trimmed);
+          });
+        }
+        // Handle receivers array (for awards)
+        if (item.receivers && Array.isArray(item.receivers)) {
+          item.receivers.forEach(receiver => {
+            const name = `${receiver.firstName || ''} ${receiver.lastName || ''}`.trim();
+            if (name) peopleSet.add(name);
+          });
+        }
+      });
+      this.availablePeople = Array.from(peopleSet).sort();
+
+      // Extract unique years from dates
+      const yearsSet = new Set();
+      this.currentItems.forEach(item => {
+        if (item.date) {
+          // Try to extract year from various date formats
+          const yearMatch = item.date.match(/\d{4}/);
+          if (yearMatch) {
+            yearsSet.add(yearMatch[0]);
+          }
+        }
+      });
+      this.availableYears = Array.from(yearsSet).sort().reverse();
+    },
+
+    filterItems() {
+      let filtered = this.currentItems;
+
+      // Apply search filter
+      if (this.searchQuery.trim()) {
+        const query = this.searchQuery.toLowerCase();
+        filtered = filtered.filter(item => {
+          return (
+            (item.program && item.program.toLowerCase().includes(query)) ||
+            (item.from && item.from.toLowerCase().includes(query)) ||
+            (item.to && item.to.toLowerCase().includes(query)) ||
+            (item.comments && item.comments.toLowerCase().includes(query)) ||
+            (item.businessUnit && item.businessUnit.toLowerCase().includes(query)) ||
+            (item.award && item.award.toLowerCase().includes(query))
+          );
+        });
+      }
+
+      // Apply person filter (multi-select)
+      if (this.selectedPeople.length > 0) {
+        filtered = filtered.filter(item => {
+          return this.selectedPeople.some(person => {
+            const matchesFrom = item.from && item.from === person;
+            const matchesTo = item.to && item.to.includes(person);
+            const matchesReceivers = item.receivers && item.receivers.some(r =>
+              `${r.firstName || ''} ${r.lastName || ''}`.trim() === person
+            );
+            return matchesFrom || matchesTo || matchesReceivers;
+          });
+        });
+      }
+
+      // Apply year filter (multi-select)
+      if (this.selectedYears.length > 0) {
+        filtered = filtered.filter(item => {
+          return this.selectedYears.some(year => item.date && item.date.includes(year));
+        });
+      }
+
+      this.filteredItems = filtered;
+    },
+
+    clearFilters() {
+      this.searchQuery = '';
+      this.selectedPeople = [];
+      this.selectedYears = [];
+      this.personSearchQuery = '';
+      this.yearSearchQuery = '';
+      this.filterItems();
+    }
+  };
+}
+</script>
+
+</body>
+</html>

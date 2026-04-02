@@ -1,0 +1,228 @@
+[
+  {
+    "pageData": {
+      "pageTitle": "Culture Catalyst Award - 2022",
+      "image": {
+        "src": "/ibmrr-ui/assets/img/header-banner/growth-award-nomination-header.png",
+        "alt": ""
+      }
+    },
+    "submissionDetails": {
+      "id": "OTY3ODQ4Nw==",
+      "groupId": "16614285751920902",
+      "program": {
+        "name": "Culture Catalyst Award - 2022",
+        "type": "culture",
+        "groupName": "agents",
+        "nomType": "This award recognizes IBMers who exemplify our purpose, values and growth behaviors to activate our culture and drive growth.",
+        "icon": {
+          "src": "/ibmrr/assets/img/culture-image.svg",
+          "alt": "Culture Champion Award"
+        },
+        "promoId": "MzM1Mw=="
+      },
+      "submissionDate": "August 25, 2022",
+      "groupName": "agents",
+      "status": "Expired",
+      "canDelete": false,
+      "canEdit": false,
+      "nominees": [
+        {
+          "firstName": "Handadi",
+          "lastName": "Kavya",
+          "amount": "500",
+          "email": "hkavya26@in.ibm.com",
+          "description": "Infrastructure",
+          "initials": "HK",
+          "cnum": "000L9V744",
+          "pax": "Handadi;Kavya;hkavya26@in.ibm.com;Infrastructure;000L9V744",
+          "showAppreciationBtn": false,
+          "eligible": true,
+          "active": true
+        },
+        {
+          "firstName": "Sakshi",
+          "lastName": "Agarwal",
+          "amount": "500",
+          "email": "sakshiag@in.ibm.com",
+          "description": "Infrastructure",
+          "initials": "SA",
+          "cnum": "06447E744",
+          "pax": "Sakshi;Agarwal;sakshiag@in.ibm.com;Infrastructure;06447E744",
+          "showAppreciationBtn": false,
+          "eligible": true,
+          "active": true
+        },
+        {
+          "firstName": "Srikar",
+          "lastName": "Uppada",
+          "amount": "500",
+          "email": "srikar.uppada@in.ibm.com",
+          "description": "Infrastructure",
+          "imgPath": "https://profile-ibmrr.s3.us-east.cloud-object-storage.appdomain.cloud/1718009776492.jpeg",
+          "initials": "SU",
+          "cnum": "000ENG744",
+          "pax": "Srikar;Uppada;srikar.uppada@in.ibm.com;Infrastructure;000ENG744",
+          "showAppreciationBtn": false,
+          "eligible": true,
+          "active": true
+        },
+        {
+          "firstName": "Suruthi",
+          "lastName": "G K",
+          "amount": "1000",
+          "email": "Suruthi.G.K@ibm.com",
+          "description": "Infrastructure",
+          "imgPath": "https://ibmrr.performnet.com/public/cm3dam/profile/picture/11_2021/Profile-1636711035519-_dtl_-WhatsApp_Image_2021-03-31_at_10.59.59_AM.jpeg",
+          "initials": "SG",
+          "cnum": "000ZPD744",
+          "pax": "Suruthi;G K;Suruthi.G.K@ibm.com;Infrastructure;000ZPD744",
+          "showAppreciationBtn": false,
+          "eligible": true,
+          "active": true
+        },
+        {
+          "firstName": "Janardhana",
+          "lastName": "Anipireddy",
+          "amount": "500",
+          "email": "janardhanreddy@in.ibm.com",
+          "description": "Infrastructure",
+          "imgPath": "https://profile-ibmrr.s3.us-east.cloud-object-storage.appdomain.cloud/1751867685327.jpeg",
+          "initials": "JA",
+          "cnum": "000HE5744",
+          "pax": "Janardhana;Anipireddy;janardhanreddy@in.ibm.com;Infrastructure;000HE5744",
+          "showAppreciationBtn": false,
+          "eligible": true,
+          "active": true
+        },
+        {
+          "firstName": "Anilkumar",
+          "lastName": "Mallakkanavar",
+          "amount": "1500",
+          "email": "amallak1@in.ibm.com",
+          "description": "Infrastructure",
+          "initials": "AM",
+          "cnum": "000J4V744",
+          "pax": "Anilkumar;Mallakkanavar;amallak1@in.ibm.com;Infrastructure;000J4V744",
+          "showAppreciationBtn": false,
+          "eligible": true,
+          "active": true
+        }
+      ],
+      "claimDetails": {
+        "criterias": [
+          "Highlights feedback and inclusion",
+          "Reinvents skills, expertise and knowledge sharing"
+        ],
+        "comments": "The team has worked along and supported me through out and especially during Agents beta."
+      },
+      "approvers": [
+        {
+          "firstName": "Joanne",
+          "lastName": "Guariglia",
+          "email": "jguarigl@us.ibm.com",
+          "description": "Approver 1",
+          "initials": "JG",
+          "cnum": "937047897",
+          "pax": "Joanne;Guariglia;jguarigl@us.ibm.com;Infrastructure;937047897",
+          "showAppreciationBtn": false,
+          "eligible": false,
+          "active": true
+        }
+      ],
+      "activity": [
+        {
+          "date": "August 25, 2022",
+          "description": "Submitted by - Vaishnavi Gunishetty",
+          "imagePath": "",
+          "initials": "VG",
+          "timestamp": "2022-08-25"
+        },
+        {
+          "date": "August 25, 2022",
+          "description": "Expired by - RECOGNITION",
+          "imagePath": "",
+          "initials": "TT",
+          "timestamp": "2022-08-25"
+        }
+      ],
+      "submittedBy": [
+        {
+          "firstName": "Vaishnavi",
+          "lastName": "Gunishetty",
+          "email": "guvaish1@in.ibm.com",
+          "description": "Infrastructure",
+          "initials": "VG",
+          "cnum": "000GJU744",
+          "pax": "Vaishnavi;Gunishetty;guvaish1@in.ibm.com;Infrastructure;000GJU744",
+          "showAppreciationBtn": false,
+          "eligible": false,
+          "active": true
+        }
+      ],
+      "transferredBy": []
+    },
+    "cm": {
+      "reason": "Reason",
+      "budgetCalculator": "Budget Calculator",
+      "notes": "Notes",
+      "activity": "Activity",
+      "notNow": "Not Now",
+      "nomsAndRewards": "Nomination Details",
+      "rejectionDetails": "Rejection Details",
+      "criteria": "Criteria",
+      "resetFilters": "Reset Filters",
+      "delete": "Delete nominations",
+      "awardNomination": "Award Nominations",
+      "rejectionNotice": "Notice - Not Selected",
+      "cancelButton": "Cancel",
+      "commentsDescription": "Please provide additional instructions regarding any revisions being requested.",
+      "reject": "Mark as Not Selected",
+      "rejectInfo": "Please provide the reason you are not selecting this nomination.",
+      "nominee": "Nominee(s)",
+      "totalCashAward": "Total Cash Awarded",
+      "approvingText": "Approving on behalf of",
+      "submissionDetails": "Submission Complete",
+      "cashRemaining": "Cash Remaining",
+      "sendRevison": "Send Revisions",
+      "approver": "Approver(s)",
+      "submittedBy": "Submitted By",
+      "amount": "Amount",
+      "refreshError": "Can't refresh this page, please go back to navigate.",
+      "comments": "Comments",
+      "revisionNotice": "Revision notice",
+      "revisionNeeded": "Revision needed",
+      "rejectButtonLabel": "Mark as Not Selected",
+      "home": "Home",
+      "sendButton": "Submit",
+      "suggested": "Requested Award Value",
+      "selectAll": "Select All",
+      "noBudget": "No Budget",
+      "submitted": "Submitted",
+      "selectReason": "Select Reason(s) for Revision",
+      "reasonsComment": "Are you sure you want to mark this nomination as Not Selected?",
+      "approve": "Mark as Approved",
+      "applyFilters": "Apply Filters",
+      "approveInfo": "Are you ready to approve this nomination?",
+      "revisionRequest": "Revision Request"
+    },
+    "reason": [
+      {
+        "name": "Add/Remove Nominee(s)",
+        "value": "1"
+      },
+      {
+        "name": "Change Award Program",
+        "value": "2"
+      },
+      {
+        "name": "Adjust Award Amount",
+        "value": "3"
+      },
+      {
+        "name": "More Detail Needed",
+        "value": "4"
+      }
+    ]
+  }
+]
